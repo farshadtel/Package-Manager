@@ -1,5 +1,9 @@
 
 from typing import Generic, TypeVar
+
+from dataStructers.node import Node, T
+
+
 class LinkedList(Generic[T]):
     def __init__(self):
         self.head = None

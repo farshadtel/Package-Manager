@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>my little package manager :)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    background: linear-gradient(135deg, #0b1026 0%, #171036 55%, #0d1b2a 100%);
+    color: #f1f5f9;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .topbar {
+    height: 54px;
+    padding: 0 20px;
+    background: rgba(15, 23, 42, 0.85);
+    border-bottom: 1px solid rgba(139, 92, 246, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand {
+    font-family: monospace;
+    font-size: 18px;
+    font-weight: bold;
+    background: linear-gradient(90deg, #38bdf8, #a855f7, #f43f5e);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .stats {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+  .badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid #334155;
+  }
+  .badge.green { border-color: #22c55e; color: #4ade80; }
+  .badge.purple { border-color: #a855f7; color: #d8b4fe; }
+  .main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+  .left {
+    width: 40%;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid rgba(148, 163, 184, 0.2);
+    padding: 16px;
+  }
+  .right {
+    width: 60%;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 14px;
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .presets button {
+    border: none;
+    padding: 7px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: bold;
+    color: #0f172a;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+  .presets button:hover { transform: translateY(-2px); opacity: 0.92; }
+  .btn-install { background: linear-gradient(135deg, #22c55e, #10b981); }
+  .btn-remove { background: linear-gradient(135deg, #f59e0b, #f97316); }
+  .btn-info { background: linear-gradient(135deg, #38bdf8, #818cf8); }
+  .btn-yes { background: #4ade80; }
+  .btn-no { background: #fb7185; color: #fff !important; }
+  .terminal {
+    flex: 1;
+    background: rgba(2, 6, 23, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 12px;
+    padding: 14px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    font-family: monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5);
+  }
+  .input-row {
+    display: flex;
+    margin-top: 10px;
+    gap: 8px;
+  }
+  .input-row input {
+    flex: 1;
+    background: rgba(2, 6, 23, 0.9);
+    color: #4ade80;
+    border: 1px solid rgba(168, 85, 247, 0.45);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: monospace;
+    font-size: 14px;
+    outline: none;
+  }
+  .input-row input:focus { border-color: #38bdf8; }
+  .input-row button {
+    background: linear-gradient(135deg, #38bdf8, #a855f7);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 0 20px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .panel {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .panel h3 {
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: #cbd5e1;
+    font-family: monospace;
+  }
+  .alert-banner {
+    display: none;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  .alert-banner.cycle {
+    display: inline-block;
+    background: rgba(244, 63, 94, 0.2);
+    border: 1px solid #f43f5e;
+    color: #fda4af;
+  }
+  .alert-banner.install {
+    display: inline-block;
+    background: rgba(56, 189, 248, 0.2);
+    border: 1px solid #38bdf8;
+    color: #7dd3fc;
+  }
+  .alert-banner.remove {
+    display: inline-block;
+    background: rgba(245, 158, 11, 0.2);
+    border: 1px solid #f59e0b;
+    color: #fde68a;
+  }
+  #graph {
+    width: 100%;
+    height: 350px;
+    background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+    border-radius: 10px;
+    border: 1px solid rgba(51, 65, 85, 0.6);
+  }
+  .edge-flow {
+    stroke-dasharray: 8 5;
+    animation: flowAnim 0.6s linear infinite;
+  }
+  @keyframes flowAnim {
+    from { stroke-dashoffset: 26; }
+    to { stroke-dashoffset: 0; }
+  }
+  .cycle-pulse {
+    animation: pulseRed 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes pulseRed {
+    from { opacity: 0.55; }
+    to { opacity: 1; }
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+    margin-top: 10px;
+    color: #cbd5e1;
+  }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+  }
+  .queue-stage {
+    position: relative;
+    height: 98px;
+    background: rgba(2, 6, 23, 0.85);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 20px;
+    overflow-x: auto;
+  }
+  .q-node {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: 2px solid #38bdf8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: bold;
+    flex-shrink: 0;
+    transition: all 0.4s ease;
+    background: rgba(56, 189, 248, 0.08);
+    color: #e2e8f0;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+  }
+  .q-node.filled {
+    background: linear-gradient(135deg, #22c55e, #38bdf8);
+    border-color: #86efac;
+    color: #020617;
+    transform: scale(1.1);
+    box-shadow: 0 0 18px rgba(34, 197, 94, 0.65);
+  }
+  .q-node.eaten {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  .h-node {
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    border: 2px solid #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px;
+    font-family: monospace;
+    font-size: 10px;
+    font-weight: bold;
+    line-height: 1.2;
+    flex-shrink: 0;
+    background: rgba(30, 41, 59, 0.45);
+    color: #e2e8f0;
+    transition: all 0.45s ease;
+  }
+  .h-node span {
+    filter: blur(5px);
+    opacity: 0.2;
+    transition: all 0.45s ease;
+    word-break: break-word;
+  }
+  .h-node.revealed {
+    border-color: #a855f7;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.35), rgba(56, 189, 248, 0.25));
+    box-shadow: 0 0 16px rgba(168, 85, 247, 0.55);
+    transform: scale(1.06);
+  }
+  .h-node.revealed span {
+    filter: blur(0);
+    opacity: 1;
+  }
+  .pacman {
+    position: absolute;
+    left: -60px;
+    top: 25px;
+    width: 48px;
+    height: 48px;
+    transition: left 0.45s linear;
+    display: none;
+    z-index: 10;
+  }
+  .pacman-top, .pacman-bottom {
+    position: absolute;
+    left: 0;
+    width: 48px;
+    height: 24px;
+    background: #facc15;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.6);
+  }
+  .pacman-top {
+    top: 0;
+    border-radius: 24px 24px 0 0;
+    transform-origin: center bottom;
+    animation: chompTop 0.25s infinite alternate;
+  }
+  .pacman-bottom {
+    bottom: 0;
+    border-radius: 0 0 24px 24px;
+    transform-origin: center top;
+    animation: chompBottom 0.25s infinite alternate;
+  }
+  .pacman-eye {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #0f172a;
+    top: 7px;
+    left: 24px;
+    z-index: 2;
+  }
+  @keyframes chompTop {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(-34deg); }
+  }
+  @keyframes chompBottom {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(34deg); }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">my little package manager :)</div>
+    <div class="stats">
+      <span id="statRegistry" class="badge purple">Registry: 0</span>
+      <span id="statInstalled" class="badge green">Installed: 0</span>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="left">
+      <div id="presetsBar" class="presets"></div>
+      <div id="terminal" class="terminal">Type 'help' to start.
+</div>
+      <div class="input-row">
+        <input id="cmdInput" type="text" placeholder="Type command..." autofocus>
+        <button onclick="submitInput()">Run</button>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>DEPENDENCY GRAPH</h3>
+          <span id="graphBanner" class="alert-banner"></span>
+        </div>
+        <svg id="graph" viewBox="0 0 640 350"></svg>
+        <div class="legend">
+          <span><span class="dot" style="background:#334155"></span>Not Installed</span>
+          <span><span class="dot" style="background:#22c55e"></span>Direct</span>
+          <span><span class="dot" style="background:#38bdf8"></span>Dependency</span>
+          <span><span class="dot" style="background:#a855f7"></span>Install Path</span>
+          <span><span class="dot" style="background:#f43f5e"></span>Cycle Error</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3 id="queueTitle">OPERATION QUEUE</h3>
+        </div>
+        <div id="queueStage" class="queue-stage"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  var terminal = document.getElementById("terminal");
+  var cmdInput = document.getElementById("cmdInput");
+  var graphSvg = document.getElementById("graph");
+  var queueStage = document.getElementById("queueStage");
+  var queueTitle = document.getElementById("queueTitle");
+  var graphBanner = document.getElementById("graphBanner");
+  var statRegistry = document.getElementById("statRegistry");
+  var statInstalled = document.getElementById("statInstalled");
+  var presetsBar = document.getElementById("presetsBar");
+
+  var highlightMode = null;
+  var highlightNodes = [];
+  var highlightEdges = [];
+
+  cmdInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") submitInput();
+  });
+
+  function updatePresets(state) {
+    var names = Object.keys(state.registry);
+    presetsBar.innerHTML = "";
+
+    var buttons = [];
+    if (names.length > 0) {
+      var firstPkg = names[0];
+      buttons.push({ label: "install " + firstPkg, cmd: "install " + firstPkg, cls: "btn-install" });
+      buttons.push({ label: "remove " + firstPkg, cmd: "remove " + firstPkg, cls: "btn-remove" });
+    }
+    buttons.push({ label: "list", cmd: "list", cls: "btn-info" });
+    buttons.push({ label: "history", cmd: "history", cls: "btn-info" });
+    buttons.push({ label: "y", cmd: "y", cls: "btn-yes" });
+    buttons.push({ label: "n", cmd: "n", cls: "btn-no" });
+
+    for (var i = 0; i < buttons.length; i++) {
+      (function(item) {
+        var btn = document.createElement("button");
+        btn.className = item.cls;
+        btn.textContent = item.label;
+        btn.onclick = function() {
+          sendCmd(item.cmd);
+        };
+        presetsBar.appendChild(btn);
+      })(buttons[i]);
+    }
+  }
+
+  function initView(state) {
+    updatePresets(state);
+    drawGraph(state);
+  }
+
+  function submitInput() {
+    var val = cmdInput.value.trim();
+    if (!val) return;
+    cmdInput.value = "";
+    sendCmd(val);
+  }
+
+  function hasItem(arr, val) {
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] === val) return true;
+    }
+    return false;
+  }
+
+  function hasEdge(edgeList, fromNode, toNode) {
+    for (var i = 0; i < edgeList.length; i++) {
+      if (edgeList[i].from === fromNode && edgeList[i].to === toNode) return true;
+    }
+    return false;
+  }
+
+  function clearHighlight() {
+    highlightMode = null;
+    highlightNodes = [];
+    highlightEdges = [];
+    graphBanner.className = "alert-banner";
+    graphBanner.textContent = "";
+  }
+
+  function buildInstallHighlight(startPkg, registry) {
+    clearHighlight();
+    if (!registry[startPkg]) return;
+    highlightMode = "install";
+    var q = [startPkg];
+    highlightNodes.push(startPkg);
+
+    while (q.length > 0) {
+      var curr = q.shift();
+      var deps = registry[curr] || [];
+      for (var i = 0; i < deps.length; i++) {
+        var dep = deps[i];
+        highlightEdges.push({ from: curr, to: dep });
+        if (!hasItem(highlightNodes, dep)) {
+          highlightNodes.push(dep);
+          q.push(dep);
+        }
+      }
+    }
+    graphBanner.className = "alert-banner install";
+    graphBanner.textContent = "INSTALL PATH: " + startPkg;
+  }
+
+  function buildCycleHighlight(outputText) {
+    clearHighlight();
+    var marker = "Circular dependency detected:";
+    var idx = outputText.indexOf(marker);
+    if (idx === -1) return;
+    var pathPart = outputText.substring(idx + marker.length).trim();
+    var parts = pathPart.split("->");
+    var nodes = [];
+    for (var i = 0; i < parts.length; i++) {
+      var n = parts[i].trim();
+      if (n) nodes.push(n);
+    }
+    highlightMode = "cycle";
+    for (var j = 0; j < nodes.length; j++) {
+      if (!hasItem(highlightNodes, nodes[j])) highlightNodes.push(nodes[j]);
+      if (j < nodes.length - 1) {
+        highlightEdges.push({ from: nodes[j], to: nodes[j + 1] });
+      }
+    }
+    graphBanner.className = "alert-banner cycle";
+    graphBanner.textContent = "CYCLE: " + pathPart;
+  }
+
+  function buildRemoveHighlight(outputText) {
+    clearHighlight();
+    var lines = outputText.split("\n");
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].indexOf("To remove:") !== -1) {
+        var raw = lines[i].split("To remove:")[1].trim();
+        if (raw && raw !== "None") {
+          var names = raw.split(",");
+          highlightMode = "remove";
+          for (var j = 0; j < names.length; j++) {
+            highlightNodes.push(names[j].trim());
+          }
+          graphBanner.className = "alert-banner remove";
+          graphBanner.textContent = "REMOVING: " + raw;
+        }
+      }
+    }
+  }
+
+  async function sendCmd(cmd) {
+    terminal.textContent += "\n> " + cmd + "\n";
+    var res = await fetch("/api/command", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command: cmd })
+    });
+    var data = await res.json();
+    if (data.output) terminal.textContent += data.output + "\n";
+    terminal.scrollTop = terminal.scrollHeight;
+
+    var lowerCmd = cmd.trim().toLowerCase();
+    var parts = cmd.trim().split(/\s+/);
+
+    if (data.output && data.output.indexOf("Circular dependency detected:") !== -1) {
+      buildCycleHighlight(data.output);
+    } else if (parts[0].toLowerCase() === "install" && parts.length === 2 && data.output.indexOf("Error:") === -1) {
+      buildInstallHighlight(parts[1], data.state.registry);
+    } else if (parts[0].toLowerCase() === "remove" && parts.length === 2 && data.output.indexOf("Error:") === -1) {
+      buildRemoveHighlight(data.output);
+    } else if (lowerCmd === "y" || lowerCmd === "n") {
+      clearHighlight();
+    }
+
+    drawGraph(data.state);
+
+    if (lowerCmd === "history") {
+      if (data.state.history && data.state.history.length > 0) {
+        await playHistoryAnimation(data.state.history);
+      } else {
+        queueTitle.textContent = "HISTORY";
+        queueStage.innerHTML = "";
+      }
+    } else if (data.animation && data.animation.items.length > 0) {
+      if (data.animation.type === "install") {
+        await playInstallAnimation(data.animation.items);
+      } else if (data.animation.type === "remove") {
+        await playRemoveAnimation(data.animation.items);
+      }
+    }
+  }
+
+  async function playInstallAnimation(items) {
+    queueTitle.textContent = "INSTALL QUEUE";
+    queueStage.innerHTML = "";
+    var nodes = [];
+    for (var i = 0; i < items.length; i++) {
+      var el = document.createElement("div");
+      el.className = "q-node";
+      el.textContent = items[i];
+      queueStage.appendChild(el);
+      nodes.push(el);
+    }
+    for (var j = 0; j < nodes.length; j++) {
+      await sleep(420);
+      nodes[j].classList.add("filled");
+    }
+  }
+
+  async function playRemoveAnimation(items) {
+    queueTitle.textContent = "REMOVE QUEUE";
+    queueStage.innerHTML =
+      '<div id="pacman" class="pacman">' +
+      '  <div class="pacman-top"><div class="pacman-eye"></div></div>' +
+      '  <div class="pacman-bottom"></div>' +
+      '</div>';
+    var pac = document.getElementById("pacman");
+    var nodes = [];
+    for (var i = 0; i < items.length; i++) {
+      var el = document.createElement("div");
+      el.className = "q-node filled";
+      el.textContent = items[i];
+      queueStage.appendChild(el);
+      nodes.push(el);
+    }
+
+    pac.style.display = "block";
+    pac.style.left = "-48px";
+    await sleep(100);
+
+    for (var j = 0; j < nodes.length; j++) {
+      pac.style.left = nodes[j].offsetLeft + "px";
+      await sleep(450);
+      nodes[j].classList.add("eaten");
+    }
+    await sleep(350);
+    pac.style.display = "none";
+  }
+
+  async function playHistoryAnimation(items) {
+    queueTitle.textContent = "HISTORY";
+    queueStage.innerHTML = "";
+    var nodes = [];
+    for (var i = 0; i < items.length; i++) {
+      var el = document.createElement("div");
+      el.className = "h-node";
+      var label = document.createElement("span");
+      label.textContent = items[i];
+      el.appendChild(label);
+      queueStage.appendChild(el);
+      nodes.push(el);
+    }
+    for (var j = 0; j < nodes.length; j++) {
+      await sleep(450);
+      nodes[j].classList.add("revealed");
+    }
+  }
+
+  function sleep(ms) {
+    return new Promise(function(resolve) {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  function drawGraph(state) {
+    var names = Object.keys(state.registry);
+    var installedCount = Object.keys(state.installed).length;
+    statRegistry.textContent = "Registry: " + names.length;
+    statInstalled.textContent = "Installed: " + installedCount;
+
+    var pos = {};
+    var cx = 320;
+    var cy = 175;
+    var rx = 210;
+    var ry = 122;
+
+    for (var i = 0; i < names.length; i++) {
+      var angle = (2 * Math.PI * i) / names.length - Math.PI / 2;
+      pos[names[i]] = {
+        x: cx + rx * Math.cos(angle),
+        y: cy + ry * Math.sin(angle)
+      };
+    }
+
+    var svg =
+      '<defs>' +
+      '  <marker id="arrow-normal" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">' +
+      '    <path d="M0,0 L0,6 L9,3 z" fill="#64748b" />' +
+      '  </marker>' +
+      '  <marker id="arrow-install" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">' +
+      '    <path d="M0,0 L0,6 L9,3 z" fill="#c084fc" />' +
+      '  </marker>' +
+      '  <marker id="arrow-cycle" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">' +
+      '    <path d="M0,0 L0,6 L9,3 z" fill="#f43f5e" />' +
+      '  </marker>' +
+      '</defs>';
+
+    for (var p = 0; p < names.length; p++) {
+      var pkg = names[p];
+      var deps = state.registry[pkg] || [];
+      for (var d = 0; d < deps.length; d++) {
+        var dep = deps[d];
+        if (!pos[dep]) continue;
+
+        var isCycleEdge = highlightMode === "cycle" && hasEdge(highlightEdges, pkg, dep);
+        var isInstallEdge = highlightMode === "install" && hasEdge(highlightEdges, pkg, dep);
+
+        var strokeColor = "#475569";
+        var strokeWidth = 2;
+        var marker = "url(#arrow-normal)";
+        var extraClass = "";
+
+        if (isCycleEdge) {
+          strokeColor = "#f43f5e";
+          strokeWidth = 3.5;
+          marker = "url(#arrow-cycle)";
+          extraClass = "edge-flow cycle-pulse";
+        } else if (isInstallEdge) {
+          strokeColor = "#c084fc";
+          strokeWidth = 3.2;
+          marker = "url(#arrow-install)";
+          extraClass = "edge-flow";
+        }
+
+        var x1 = pos[pkg].x;
+        var y1 = pos[pkg].y;
+        var x2 = pos[dep].x;
+        var y2 = pos[dep].y;
+
+        if (pkg === dep) {
+          svg +=
+            '<path d="M ' + (x1 - 14) + ' ' + (y1 - 20) +
+            ' C ' + (x1 - 45) + ' ' + (y1 - 75) + ', ' + (x1 + 45) + ' ' + (y1 - 75) + ', ' + (x1 + 14) + ' ' + (y1 - 22) + '"' +
+            ' fill="none" stroke="' + strokeColor + '" stroke-width="' + strokeWidth + '"' +
+            ' class="' + extraClass + '" marker-end="' + marker + '" />';
+        } else {
+          var reverseDeps = state.registry[dep] || [];
+          var isBidirectional = hasItem(reverseDeps, pkg);
+          var dx = x2 - x1;
+          var dy = y2 - y1;
+          var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+
+          if (isBidirectional) {
+            var nx = -dy / dist;
+            var ny = dx / dist;
+            var ctrlX = (x1 + x2) / 2 + nx * 38;
+            var ctrlY = (y1 + y2) / 2 + ny * 38;
+            var ex = x2 - ctrlX;
+            var ey = y2 - ctrlY;
+            var edist = Math.sqrt(ex * ex + ey * ey) || 1;
+            var tx = x2 - (ex / edist) * 26;
+            var ty = y2 - (ey / edist) * 26;
+            svg +=
+              '<path d="M ' + x1 + ' ' + y1 + ' Q ' + ctrlX + ' ' + ctrlY + ' ' + tx + ' ' + ty + '"' +
+              ' fill="none" stroke="' + strokeColor + '" stroke-width="' + strokeWidth + '"' +
+              ' class="' + extraClass + '" marker-end="' + marker + '" />';
+          } else {
+            var endX = x2 - (dx / dist) * 26;
+            var endY = y2 - (dy / dist) * 26;
+            svg +=
+              '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + endX + '" y2="' + endY + '"' +
+              ' stroke="' + strokeColor + '" stroke-width="' + strokeWidth + '"' +
+              ' class="' + extraClass + '" marker-end="' + marker + '" />';
+          }
+        }
+      }
+    }
+
+    for (var n = 0; n < names.length; n++) {
+      var name = names[n];
+      var status = state.installed[name];
+      var fill = "#1e293b";
+      var stroke = "#94a3b8";
+      var textColor = "#f8fafc";
+      var nodeClass = "";
+
+      if (status === "direct") {
+        fill = "#22c55e";
+        stroke = "#bbf7d0";
+        textColor = "#020617";
+      } else if (status === "dependency") {
+        fill = "#38bdf8";
+        stroke = "#bae6fd";
+        textColor = "#020617";
+      }
+
+      if (highlightMode === "cycle" && hasItem(highlightNodes, name)) {
+        fill = "#f43f5e";
+        stroke = "#fecdd3";
+        textColor = "#ffffff";
+        nodeClass = "cycle-pulse";
+      } else if (highlightMode === "install" && hasItem(highlightNodes, name)) {
+        stroke = "#c084fc";
+      } else if (highlightMode === "remove" && hasItem(highlightNodes, name)) {
+        stroke = "#f59e0b";
+      }
+
+      svg +=
+        '<circle cx="' + pos[name].x + '" cy="' + pos[name].y + '" r="24"' +
+        ' fill="' + fill + '" stroke="' + stroke + '" stroke-width="3" class="' + nodeClass + '" />' +
+        '<text x="' + pos[name].x + '" y="' + (pos[name].y + 4) + '"' +
+        ' text-anchor="middle" fill="' + textColor + '" font-family="monospace" font-size="11" font-weight="bold">' +
+        name + '</text>';
+    }
+
+    graphSvg.innerHTML = svg;
+  }
+
+  fetch("/api/state").then(function(r) { return r.json(); }).then(initView);
+</script>
+</body>
+</html>

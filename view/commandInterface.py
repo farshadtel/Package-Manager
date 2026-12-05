@@ -9,20 +9,14 @@ class CommandInterface:
 
     def run(self):
         while True:
-            try:
-                rawInput = input("mini-npm> ")
-            except (EOFError, KeyboardInterrupt):
-                print("\nExiting...")
-                break
-
-            line = rawInput.strip()
-            if not line:
+            rawInput = input("mini-npm> ")
+            parts = rawInput.split()
+            if not parts:
                 continue
 
-            parts = line.split(None, 1)
             cmd = parts[0].lower()
-            argument = parts[1].strip() if len(parts) > 1 else ""
-            normalized = " ".join(line.split())
+            argument = " ".join(parts[1:])
+            fullCommand = " ".join(parts)
 
             try:
                 if cmd in ("exit", "quit"):
@@ -35,52 +29,46 @@ class CommandInterface:
                 elif cmd == "history":
                     self.handleHistory()
                 elif cmd == "install":
-                    self.handleInstall(argument, normalized)
+                    self.handleInstall(parts, fullCommand)
                 elif cmd == "remove":
-                    self.handleRemove(argument, normalized)
+                    self.handleRemove(parts, fullCommand)
                 elif cmd == "install-json":
-                    self.handleInstallJson(argument)
+                    self.handleInstallJson(argument, fullCommand)
                 elif cmd == "install-file":
-                    self.handleInstallFile(argument)
+                    self.handleInstallFile(argument, fullCommand)
                 else:
                     raise InvalidCommandError(f"Unknown command: '{cmd}'")
             except PackageManagerError as err:
                 print(f"Error: {err}")
-            except Exception as err:
-                print(f"Unexpected error: {err}")
 
     def confirm(self, prompt: str):
         while True:
-            try:
-                answer = input(f"{prompt} (y/n): ").lower()
-            except (EOFError, KeyboardInterrupt):
-                return False
-
-            parts = answer.split()
-            if len(parts) == 1 and parts[0] == "y":
+            answer = input(f"{prompt} (y/n): ").lower().split()
+            if len(answer) == 1 and answer[0] == "y":
                 return True
-            if len(parts) == 1 and parts[0] == "n":
+            if len(answer) == 1 and answer[0] == "n":
                 return False
             print("Please enter 'y' or 'n'.")
 
-    def handleInstall(self, argument: str, rawCommand: str):
-        parts = argument.split()
-        if len(parts) != 1:
+    def handleInstall(self, parts, rawCommand: str):
+        if len(parts) != 2:
             raise InvalidCommandError("Usage: install <package>")
         names = LinkedList[str]()
-        names.append(parts[0])
+        names.append(parts[1])
         self.runInstall(names, rawCommand)
 
-    def handleInstallJson(self, argument: str):
+    def handleInstallJson(self, argument: str, rawCommand: str):
         if not argument:
             raise InvalidCommandError("Usage: install-json <manifest>")
         names = self.manager.readManifestText(argument)
-        self.runInstall(names, "install-json " + argument)
+        self.runInstall(names, rawCommand)
 
-    def handleInstallFile(self, argument: str):
-        path = argument if argument else "package.json"
+    def handleInstallFile(self, argument: str, rawCommand: str):
+        if argument:
+            path = argument
+        else:
+            path = "package.json"
         names = self.manager.readManifestFile(path)
-        rawCommand = "install-file " + argument if argument else "install-file"
         self.runInstall(names, rawCommand)
 
     def runInstall(self, names: LinkedList[str], rawCommand: str):
@@ -90,12 +78,19 @@ class CommandInterface:
 
         toInstall, alreadyInstalled = self.manager.previewInstall(names)
 
+        if toInstall.isEmpty():
+            newText = "None"
+        else:
+            newText = ", ".join(toInstall)
+
+        if alreadyInstalled.isEmpty():
+            alreadyText = "None"
+        else:
+            alreadyText = ", ".join(alreadyInstalled)
+
         print("Install preview:")
-        print("  New packages:", ", ".join(toInstall) if not toInstall.isEmpty() else "None")
-        print(
-            "  Already installed:",
-            ", ".join(alreadyInstalled) if not alreadyInstalled.isEmpty() else "None",
-        )
+        print("  New packages:", newText)
+        print("  Already installed:", alreadyText)
 
         if self.confirm("Proceed with installation?"):
             changed = self.manager.commitInstall(names, toInstall, rawCommand)
@@ -106,16 +101,25 @@ class CommandInterface:
         else:
             print("Installation cancelled.")
 
-    def handleRemove(self, argument: str, rawCommand: str):
-        parts = argument.split()
-        if len(parts) != 1:
+    def handleRemove(self, parts, rawCommand: str):
+        if len(parts) != 2:
             raise InvalidCommandError("Usage: remove <package>")
 
-        toRemove, remaining = self.manager.previewRemove(parts[0])
+        toRemove, remaining = self.manager.previewRemove(parts[1])
+
+        if toRemove.isEmpty():
+            removeText = "None"
+        else:
+            removeText = ", ".join(toRemove)
+
+        if remaining.isEmpty():
+            remainingText = "None"
+        else:
+            remainingText = ", ".join(remaining)
 
         print("Remove preview:")
-        print("  To be removed:", ", ".join(toRemove) if not toRemove.isEmpty() else "None")
-        print("  Remaining:", ", ".join(remaining) if not remaining.isEmpty() else "None")
+        print("  To be removed:", removeText)
+        print("  Remaining:", remainingText)
 
         if self.confirm("Proceed with removal?"):
             self.manager.commitRemove(toRemove, rawCommand)
@@ -130,7 +134,10 @@ class CommandInterface:
             return
 
         for pkg in installed:
-            tag = "direct" if pkg.isDirect else "dependency"
+            if pkg.isDirect:
+                tag = "direct"
+            else:
+                tag = "dependency"
             print(f"- {pkg.name} ({tag})")
 
     def handleHistory(self):

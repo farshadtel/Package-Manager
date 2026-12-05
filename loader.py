@@ -5,71 +5,62 @@ from models.packageRegistry import PackageRegistry
 from exceptions.exceptions import InvalidManifestError
 
 
-def readTextFile(filePath: str, label: str):
+def readFile(filePath: str):
     try:
         with open(filePath, "r", encoding="utf-8") as file:
             return file.read()
     except FileNotFoundError:
-        raise InvalidManifestError(f"{label} file '{filePath}' not found.")
-    except (OSError, UnicodeDecodeError):
-        raise InvalidManifestError(f"Cannot read {label.lower()} file '{filePath}'.")
+        raise InvalidManifestError(f"File '{filePath}' not found.")
 
 
-def parseJson(text: str, label: str):
+def parseJson(text: str):
     try:
         return json.loads(text)
-    except (ValueError, RecursionError):
-        raise InvalidManifestError(f"Invalid JSON format in {label}.")
+    except json.JSONDecodeError:
+        raise InvalidManifestError("Invalid JSON format.")
 
 
 def loadRegistry(filePath: str):
-    data = parseJson(readTextFile(filePath, "Registry"), f"'{filePath}'")
-
-    if not isinstance(data, dict):
-        raise InvalidManifestError("Registry root must be a JSON object.")
-
+    text = readFile(filePath)
+    data = parseJson(text)
     registry = PackageRegistry()
 
     for pkgName, deps in data.items():
-        if not isinstance(deps, list):
-            raise InvalidManifestError(f"Invalid entry for package '{pkgName}'.")
-
         pkgDef = PackageDefinition(pkgName)
         for dep in deps:
-            if not isinstance(dep, str):
-                raise InvalidManifestError(f"Invalid dependency in package '{pkgName}'.")
             pkgDef.addDependency(dep)
-
         registry.register(pkgDef)
 
     return registry
 
 
 def parseManifest(text: str):
-    data = parseJson(text, "manifest")
+    data = parseJson(text)
 
     if not isinstance(data, dict) or "dependencies" not in data:
-        raise InvalidManifestError("Manifest must be a JSON object with a 'dependencies' key.")
+        raise InvalidManifestError("Manifest must have a 'dependencies' key.")
 
     deps = data["dependencies"]
+    names = LinkedList[str]()
 
     if isinstance(deps, dict):
-        for version in deps.values():
-            if not isinstance(version, str):
-                raise InvalidManifestError("Manifest versions must be strings.")
-    elif not isinstance(deps, list):
-        raise InvalidManifestError("'dependencies' must be an array or an object.")
-
-    names = LinkedList[str]()
-    for rawName in deps:
-        if not isinstance(rawName, str) or rawName.strip() == "":
-            raise InvalidManifestError("Manifest contains an invalid package name.")
-        name = rawName.strip()
-        if not names.contains(name):
-            names.append(name)
+        for name, version in deps.items():
+            if not isinstance(name, str) or name == "" or not isinstance(version, str):
+                raise InvalidManifestError("Invalid dependency in manifest.")
+            if not names.contains(name):
+                names.append(name)
+    elif isinstance(deps, list):
+        for name in deps:
+            if not isinstance(name, str) or name == "":
+                raise InvalidManifestError("Invalid package name in manifest.")
+            if not names.contains(name):
+                names.append(name)
+    else:
+        raise InvalidManifestError("'dependencies' must be a list or an object.")
 
     return names
 
 
 def loadManifestFile(filePath: str):
-    return parseManifest(readTextFile(filePath, "Manifest"))
+    text = readFile(filePath)
+    return parseManifest(text)

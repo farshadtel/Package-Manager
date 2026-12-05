@@ -1,7 +1,7 @@
 class InstalledPackage:
-    def __init__(self, name: str, is_direct: bool):
+    def __init__(self, name: str, isDirect: bool):
         self.name = name
-        self.is_direct = is_direct
+        self.isDirect = isDirect
 
-    def promote_to_direct(self):
-        self.is_direct = True
+    def promoteToDirect(self):
+        self.isDirect = True

@@ -1,5 +1,5 @@
-from dataStructers.Stack import Stack
-from dataStructers.doublylinkedlist import LinkedList
+from dataStructures.stack import Stack
+from dataStructures.linkedList import LinkedList
 
 
 class CommandHistory:
@@ -9,16 +9,13 @@ class CommandHistory:
     def push(self, command: str):
         self.records.push(command)
 
-    def get_all(self):
+    def getAll(self):
         result = LinkedList[str]()
         temp = Stack[str]()
-
-        while not self.records.is_empty():
+        while not self.records.isEmpty():
             cmd = self.records.pop()
             result.append(cmd)
             temp.push(cmd)
-
-        while not temp.is_empty():
+        while not temp.isEmpty():
             self.records.push(temp.pop())
-
         return result

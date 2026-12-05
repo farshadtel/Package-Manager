@@ -1,13 +1,13 @@
 {
-  "web": ["auth", "router"],
-  "cli": ["router", "parser"],
-  "auth": ["crypto"],
-  "crypto": ["math"],
-  "router": ["utils"],
-  "parser": ["utils"],
-  "math": [],
+  "app": ["ui", "net"],
+  "ui": ["core", "utils"],
+  "net": ["core"],
+  "core": ["z"],
+  "z": [],
   "utils": [],
-  "alpha": ["beta"],
-  "beta": ["gamma"],
-  "gamma": ["alpha"]
+  "logger": ["utils"],
+  "x": ["y"],
+  "y": ["x"],
+  "selfref": ["selfref"],
+  "broken": ["utils", "ghost"]
 }

@@ -1,8 +1,9 @@
-from dataStructers.doublylinkedlist import LinkedList
+from dataStructures.linkedList import LinkedList
 from models.packageRegistry import PackageRegistry
-from models.installedstore import InstalledStore
-from models.commandhistory import CommandHistory
-from controllers.DependencyResolver import DependencyResolver
+from models.installedStore import InstalledStore
+from models.commandHistory import CommandHistory
+from controllers.dependencyResolver import DependencyResolver
+from loader import parseManifest, loadManifestFile
 
 
 class PackageManager:
@@ -18,35 +19,42 @@ class PackageManager:
         self.history = history
         self.resolver = resolver
 
-    def preview_install(self, package_names: LinkedList[str]):
-        return self.resolver.resolve_install(package_names)
+    def readManifestText(self, text: str):
+        return parseManifest(text)
 
-    def commit_install(
-        self,
-        requested_names: LinkedList[str],
-        to_install: LinkedList[str],
-        command_str: str,
-    ):
-        for name in to_install:
-            is_direct = requested_names.contains(name)
-            self.store.add(name, is_direct)
+    def readManifestFile(self, path: str):
+        return loadManifestFile(path)
 
-        for name in requested_names:
+    def previewInstall(self, packageNames: LinkedList[str]):
+        return self.resolver.resolveInstall(packageNames)
+
+    def commitInstall(self, packageNames: LinkedList[str], toInstall: LinkedList[str], commandStr: str):
+        changed = not toInstall.isEmpty()
+        for name in packageNames:
+            existing = self.store.get(name)
+            if existing is not None and not existing.isDirect:
+                changed = True
+        for name in toInstall:
+            self.store.add(name, packageNames.contains(name))
+        for name in packageNames:
             self.store.add(name, True)
+        if changed:
+            self.history.push(commandStr)
+        return changed
 
-        self.history.push(command_str)
+    def previewRemove(self, packageName: str):
+        return self.resolver.resolveRemove(packageName)
 
-    def preview_remove(self, package_name: str):
-        return self.resolver.resolve_remove(package_name)
-
-    def commit_remove(self, to_remove: LinkedList[str], command_str: str):
-        for name in to_remove:
+    def commitRemove(self, toRemove: LinkedList[str], commandStr: str):
+        for name in toRemove:
             self.store.remove(name)
+        self.history.push(commandStr)
 
-        self.history.push(command_str)
+    def listInstalled(self):
+        return self.store.getAll()
 
-    def list_installed(self):
-        return self.store.get_all()
+    def listRegistry(self):
+        return self.registry.getAll()
 
-    def get_history(self):
-        return self.history.get_all()
+    def getHistory(self):
+        return self.history.getAll()

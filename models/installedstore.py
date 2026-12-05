@@ -1,4 +1,4 @@
-from dataStructers.doublylinkedlist import LinkedList
+from dataStructures.linkedList import LinkedList
 from models.installedPackage import InstalledPackage
 
 
@@ -6,13 +6,13 @@ class InstalledStore:
     def __init__(self):
         self.installed = LinkedList[InstalledPackage]()
 
-    def add(self, name: str, is_direct: bool):
+    def add(self, name: str, isDirect: bool):
         existing = self.get(name)
         if existing is not None:
-            if is_direct:
-                existing.promote_to_direct()
+            if isDirect:
+                existing.promoteToDirect()
             return
-        self.installed.append(InstalledPackage(name, is_direct))
+        self.installed.append(InstalledPackage(name, isDirect))
 
     def remove(self, name: str):
         pkg = self.get(name)
@@ -26,8 +26,8 @@ class InstalledStore:
                 return pkg
         return None
 
-    def is_installed(self, name: str):
+    def isInstalled(self, name: str):
         return self.get(name) is not None
 
-    def get_all(self):
+    def getAll(self):
         return self.installed

@@ -1,5 +1,5 @@
 from typing import Generic, TypeVar
-from dataStructers.node import Node
+from dataStructures.node import Node
 
 T = TypeVar("T")
 
@@ -10,17 +10,17 @@ class Queue(Generic[T]):
         self.rear = None
         self.count = 0
 
-    def is_empty(self):
+    def isEmpty(self):
         return self.front is None
 
     def enqueue(self, data: T):
-        new_node = Node(data)
+        newNode = Node(data)
         if self.rear is None:
-            self.front = new_node
-            self.rear = new_node
+            self.front = newNode
+            self.rear = newNode
         else:
-            self.rear.next = new_node
-            self.rear = new_node
+            self.rear.next = newNode
+            self.rear = newNode
         self.count += 1
 
     def dequeue(self):

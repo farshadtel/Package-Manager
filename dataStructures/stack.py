@@ -1,5 +1,5 @@
 from typing import Generic, TypeVar
-from dataStructers.node import Node
+from dataStructures.node import Node
 
 T = TypeVar("T")
 
@@ -9,13 +9,13 @@ class Stack(Generic[T]):
         self.top = None
         self.count = 0
 
-    def is_empty(self):
+    def isEmpty(self):
         return self.top is None
 
     def push(self, data: T):
-        new_node = Node(data)
-        new_node.next = self.top
-        self.top = new_node
+        newNode = Node(data)
+        newNode.next = self.top
+        self.top = newNode
         self.count += 1
 
     def pop(self):

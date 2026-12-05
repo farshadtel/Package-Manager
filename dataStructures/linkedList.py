@@ -1,39 +1,37 @@
-
-from typing import Generic, TypeVar
-
-from dataStructers.node import Node, T
+from typing import Generic
+from dataStructures.node import Node, T
 
 
 class LinkedList(Generic[T]):
     def __init__(self):
         self.head = None
         self.tail = None
-        self.size = 0
+        self.count = 0
 
-    def is_empty(self):
+    def isEmpty(self):
         return self.head is None
 
     def append(self, data: T):
-        new_node = Node(data)
+        newNode = Node(data)
         if self.head is None:
-            self.head = new_node
-            self.tail = new_node
+            self.head = newNode
+            self.tail = newNode
         else:
-            self.tail.next = new_node
-            new_node.prev = self.tail
-            self.tail = new_node
-        self.size += 1
+            self.tail.next = newNode
+            newNode.prev = self.tail
+            self.tail = newNode
+        self.count += 1
 
     def prepend(self, data: T):
-        new_node = Node(data)
+        newNode = Node(data)
         if self.head is None:
-            self.head = new_node
-            self.tail = new_node
+            self.head = newNode
+            self.tail = newNode
         else:
-            new_node.next = self.head
-            self.head.prev = new_node
-            self.head = new_node
-        self.size += 1
+            newNode.next = self.head
+            self.head.prev = newNode
+            self.head = newNode
+        self.count += 1
 
     def remove(self, data: T):
         temp = self.head
@@ -43,13 +41,11 @@ class LinkedList(Generic[T]):
                     temp.prev.next = temp.next
                 else:
                     self.head = temp.next
-
                 if temp.next is not None:
                     temp.next.prev = temp.prev
                 else:
                     self.tail = temp.prev
-
-                self.size -= 1
+                self.count -= 1
                 return True
             temp = temp.next
         return False
@@ -65,10 +61,13 @@ class LinkedList(Generic[T]):
     def clear(self):
         self.head = None
         self.tail = None
-        self.size = 0
+        self.count = 0
+
+    def size(self):
+        return self.count
 
     def __len__(self):
-        return self.size
+        return self.count
 
     def __iter__(self):
         temp = self.head

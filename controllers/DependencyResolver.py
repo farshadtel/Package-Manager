@@ -1,8 +1,7 @@
-from dataStructers.doublylinkedlist import LinkedList
-from dataStructers.queue import Queue
-from dataStructers.Stack import Stack
+from dataStructures.linkedList import LinkedList
+from dataStructures.queue import Queue
 from models.packageRegistry import PackageRegistry
-from models.installedstore  import InstalledStore
+from models.installedStore import InstalledStore
 from exceptions.exceptions import (
     PackageNotFoundError,
     CyclicDependencyError,
@@ -15,99 +14,86 @@ class DependencyResolver:
         self.registry = registry
         self.store = store
 
-    def resolve_install(self, package_names: LinkedList[str]):
+    def resolveInstall(self, packageNames: LinkedList[str]):
         visiting = LinkedList[str]()
         visited = LinkedList[str]()
-        for name in package_names:
-            self.collect_dependencies(name, visiting, visited)
-        to_install = LinkedList[str]()
-        already_installed = LinkedList[str]()
+        for name in packageNames:
+            self.collectDependencies(name, visiting, visited)
+        toInstall = LinkedList[str]()
+        alreadyInstalled = LinkedList[str]()
         for name in visited:
-            if self.store.is_installed(name):
-                already_installed.append(name)
+            if self.store.isInstalled(name):
+                alreadyInstalled.append(name)
             else:
-                to_install.append(name)
-        return to_install, already_installed
+                toInstall.append(name)
+        return toInstall, alreadyInstalled
 
-    def collect_dependencies(self, start_name: str, visiting: LinkedList[str], visited: LinkedList[str]):
-        if visited.contains(start_name):
+    def collectDependencies(self, currentName: str, visiting: LinkedList[str], visited: LinkedList[str]):
+        if visiting.contains(currentName):
+            cyclePath = self.buildCyclePath(visiting, currentName)
+            raise CyclicDependencyError(f"Circular dependency detected: {cyclePath}")
+        if visited.contains(currentName):
             return
-        stack = Stack()
-        stack.push((start_name, False))
-        while not stack.is_empty():
-            current_name, is_processed = stack.pop()
-            if is_processed:
-                visiting.remove(current_name)
-                if not visited.contains(current_name):
-                    visited.append(current_name)
-                continue
-            if visiting.contains(current_name):
-                cycle_path = self.build_cycle_path(visiting, current_name)
-                raise CyclicDependencyError(f"Circular dependency detected: {cycle_path}")
-            if visited.contains(current_name):
-                continue
-            pkg = self.registry.get(current_name)
-            if pkg is None:
-                raise PackageNotFoundError(f"Package '{current_name}' not found.")
-            visiting.append(current_name)
-            stack.push((current_name, True))
-            reverse_deps = Stack[str]()
-            for dep in pkg.dependencies:
-                reverse_deps.push(dep)
-            while not reverse_deps.is_empty():
-                stack.push((reverse_deps.pop(), False))
+        pkg = self.registry.get(currentName)
+        if pkg is None:
+            raise PackageNotFoundError(f"Package '{currentName}' not found.")
+        visiting.append(currentName)
+        for dep in pkg.dependencies:
+            self.collectDependencies(dep, visiting, visited)
+        visiting.remove(currentName)
+        visited.append(currentName)
 
-    def build_cycle_path(self, visiting: LinkedList[str], start_name: str):
+    def buildCyclePath(self, visiting: LinkedList[str], startName: str):
         path = ""
         recording = False
         for node in visiting:
-            if node == start_name:
+            if node == startName:
                 recording = True
             if recording:
                 path += node + " -> "
-        path += start_name
+        path += startName
         return path
 
-    def resolve_remove(self, package_name: str):
-        target = self.store.get(package_name)
+    def resolveRemove(self, packageName: str):
+        target = self.store.get(packageName)
         if target is None:
-            raise PackageNotFoundError(f"Package '{package_name}' is not installed.")
-        if not target.is_direct:
-            raise UnsafeRemovalError(f"Cannot remove '{package_name}': installed as a dependency.")
-        blocker = self.find_dependent(package_name, LinkedList[str]())
+            raise PackageNotFoundError(f"Package '{packageName}' is not installed.")
+        if not target.isDirect:
+            raise UnsafeRemovalError(f"Cannot remove '{packageName}': installed as a dependency.")
+        blocker = self.findDependent(packageName, LinkedList[str]())
         if blocker is not None:
-            raise UnsafeRemovalError(f"Cannot remove '{package_name}': required by '{blocker}'.")
-        to_remove = LinkedList[str]()
-        to_remove.append(package_name)
+            raise UnsafeRemovalError(f"Cannot remove '{packageName}': required by '{blocker}'.")
+        toRemove = LinkedList[str]()
+        toRemove.append(packageName)
         queue = Queue[str]()
-        self.enqueue_dependencies(package_name, queue)
-        while not queue.is_empty():
-            dep_name = queue.dequeue()
-            if to_remove.contains(dep_name):
+        self.enqueueDependencies(packageName, queue)
+        while not queue.isEmpty():
+            depName = queue.dequeue()
+            if toRemove.contains(depName):
                 continue
-            dep_pkg = self.store.get(dep_name)
-            if dep_pkg is None or dep_pkg.is_direct:
+            depPkg = self.store.get(depName)
+            if depPkg is None or depPkg.isDirect:
                 continue
-            if self.find_dependent(dep_name, to_remove) is None:
-                to_remove.append(dep_name)
-                self.enqueue_dependencies(dep_name, queue)
+            if self.findDependent(depName, toRemove) is None:
+                toRemove.append(depName)
+                self.enqueueDependencies(depName, queue)
         remaining = LinkedList[str]()
-        for pkg in self.store.get_all():
-            if not to_remove.contains(pkg.name):
+        for pkg in self.store.getAll():
+            if not toRemove.contains(pkg.name):
                 remaining.append(pkg.name)
-        return to_remove, remaining
+        return toRemove, remaining
 
-    def enqueue_dependencies(self, package_name: str, queue: Queue[str]):
-        pkg_def = self.registry.get(package_name)
-        if pkg_def is not None:
-            for dep in pkg_def.dependencies:
+    def enqueueDependencies(self, packageName: str, queue: Queue[str]):
+        pkgDef = self.registry.get(packageName)
+        if pkgDef is not None:
+            for dep in pkgDef.dependencies:
                 queue.enqueue(dep)
 
-    def find_dependent(self, target_name: str, ignored: LinkedList[str]):
-        for installed_pkg in self.store.get_all():
-            if installed_pkg.name == target_name or ignored.contains(installed_pkg.name):
+    def findDependent(self, targetName: str, ignored: LinkedList[str]):
+        for installedPkg in self.store.getAll():
+            if installedPkg.name == targetName or ignored.contains(installedPkg.name):
                 continue
-            pkg_def = self.registry.get(installed_pkg.name)
-            if pkg_def is not None and pkg_def.dependencies.contains(target_name):
-                return installed_pkg.name
+            pkgDef = self.registry.get(installedPkg.name)
+            if pkgDef is not None and pkgDef.dependencies.contains(targetName):
+                return installedPkg.name
         return None

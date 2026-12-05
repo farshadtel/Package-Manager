@@ -1,4 +1,4 @@
-from dataStructers.doublylinkedlist  import LinkedList
+from dataStructures.linkedList import LinkedList
 
 
 class PackageDefinition:
@@ -6,6 +6,6 @@ class PackageDefinition:
         self.name = name
         self.dependencies = LinkedList[str]()
 
-    def add_dependency(self, dep_name: str):
-        if not self.dependencies.contains(dep_name):
-            self.dependencies.append(dep_name)
+    def addDependency(self, depName: str):
+        if not self.dependencies.contains(depName):
+            self.dependencies.append(depName)

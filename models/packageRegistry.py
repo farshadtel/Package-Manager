@@ -1,4 +1,4 @@
-from dataStructers.doublylinkedlist import LinkedList
+from dataStructures.linkedList import LinkedList
 from models.packageDefinition import PackageDefinition
 
 
@@ -18,3 +18,6 @@ class PackageRegistry:
 
     def exists(self, name: str):
         return self.get(name) is not None
+
+    def getAll(self):
+        return self.packages
